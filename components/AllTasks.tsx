@@ -1,8 +1,11 @@
-import React from 'react'
+
+import TaskStats from './TaskStats'
 
 const AllTasks = () => {
   return (
-    <div>AllTasks</div>
+    <div>
+      <TaskStats />
+    </div>
   )
 }
 
