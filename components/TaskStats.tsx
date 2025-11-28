@@ -1,7 +1,11 @@
+import { useTasks } from "@/contexts/TaskContext";
+import { Card } from "@/components/ui/card";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
-import { Card } from "./ui/card";
 
-const TaskStats = () => {
+export default function TaskStats () {
+  const { getTaskStats } = useTasks();
+  const stats = getTaskStats();
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <Card className="p-6 bg-card border-border hover:shadow-md transition-shadow">
@@ -11,7 +15,7 @@ const TaskStats = () => {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Pending</p>
-            <p className="text-3xl font-bold text-card-foreground">{3}</p>
+            <p className="text-3xl font-bold text-card-foreground">{stats.pending}</p>
           </div>
         </div>
       </Card>
@@ -23,7 +27,7 @@ const TaskStats = () => {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">In Progress</p>
-            <p className="text-3xl font-bold text-card-foreground">{2}</p>
+            <p className="text-3xl font-bold text-card-foreground">{stats.inProgress}</p>
           </div>
         </div>
       </Card>
@@ -35,12 +39,10 @@ const TaskStats = () => {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Completed</p>
-            <p className="text-3xl font-bold text-card-foreground">{1}</p>
+            <p className="text-3xl font-bold text-card-foreground">{stats.completed}</p>
           </div>
         </div>
       </Card>
     </div>
   );
 };
-
-export default TaskStats;
