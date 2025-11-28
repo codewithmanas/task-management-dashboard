@@ -1,3 +1,5 @@
+"use client";
+
 import { createContext, useContext, useEffect, useState } from "react";
 
 export type TaskStatus = "Pending" | "In Progress" | "Completed";
@@ -18,50 +20,62 @@ interface TaskContextType {
   deleteTask: (id: string) => void;
   filterByStatus: (status: TaskStatus | "All") => Task[];
   sortByDueDate: (ascending: boolean) => Task[];
-  getTaskStats: () => { pending: number; inProgress: number; completed: number };
+  getTaskStats: () => {
+    pending: number;
+    inProgress: number;
+    completed: number;
+  };
 }
 
 const TaskContext = createContext<TaskContextType | null>(null);
-
 const STORAGE_KEY = "taskManagerTasks";
 
-export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
-    const [tasks, setTasks] = useState<Task[]>(() => {
-        const storedTasks = localStorage.getItem(STORAGE_KEY);
+export const TaskProvider = ({ children }: { children: React.ReactNode }) => {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [hydrated, setHydrated] = useState(false);
 
-        if(storedTasks) {
-            try {
-                const parsed = JSON.parse(storedTasks);
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        return parsed.map((task: any) => ({
-                        ...task,
-                        dueDate: new Date(task.dueDate),
-                        createdAt: new Date(task.createdAt),
-                }));
-                
-            } catch {
-                return [];
-            }
-        }
-
-        return [];
-
-    });
-
-    useEffect(() => {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-    }, [tasks]);
-
-    const addTask = (task: Omit<Task, "id" | "createdAt">) => {
-        const newTask = {
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setTasks(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          parsed.map((task: any) => ({
             ...task,
-            id: crypto.randomUUID(),
-            createdAt: new Date(),
-        };
+            dueDate: new Date(task.dueDate),
+            createdAt: new Date(task.createdAt),
+          }))
+        );
+      }
+    } catch {
+      setTasks([]);
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
 
-        setTasks([...tasks, newTask]);
-    };
+
+  useEffect(() => {
+    if (!hydrated) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }, [tasks, hydrated]);
+
+
+  const addTask = (task: Omit<Task, "id" | "createdAt">) => {
+    setTasks((prev) => [
+      ...prev,
+      {
+        ...task,
+        id:
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : Math.random().toString(36).slice(2),
+        createdAt: new Date(),
+      },
+    ]);
+  };
 
   const updateTask = (id: string, updates: Partial<Task>) => {
     setTasks((prev) =>
@@ -81,35 +95,39 @@ export const TaskProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sortByDueDate = (ascending: boolean) => {
     return [...tasks].sort((a, b) =>
       ascending
-        ? a.dueDate.getTime() - b.dueDate.getTime()
-        : b.dueDate.getTime() - a.dueDate.getTime()
+        ? new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
+        : new Date(b.dueDate).getTime() - new Date(a.dueDate).getTime()
     );
   };
 
-  const getTaskStats = () => {
-    return {
-      pending: tasks.filter((t) => t.status === "Pending").length,
-      inProgress: tasks.filter((t) => t.status === "In Progress").length,
-      completed: tasks.filter((t) => t.status === "Completed").length,
-    };
-  };
+  const getTaskStats = () => ({
+    pending: tasks.filter((t) => t.status === "Pending").length,
+    inProgress: tasks.filter((t) => t.status === "In Progress").length,
+    completed: tasks.filter((t) => t.status === "Completed").length,
+  });
 
-    return (
-        <TaskContext.Provider 
-            value={{
-                tasks,
-                addTask,
-                updateTask,
-                deleteTask,
-                filterByStatus,
-                sortByDueDate,
-                getTaskStats,
-            }}
-        >
-            {children}
-        </TaskContext.Provider>
-    )
-}
+ 
+  if (!hydrated) {
+    return null;
+  }
+
+  return (
+    <TaskContext.Provider
+      value={{
+        tasks,
+        addTask,
+        updateTask,
+        deleteTask,
+        filterByStatus,
+        sortByDueDate,
+        getTaskStats,
+      }}
+    >
+      {children}
+    </TaskContext.Provider>
+  );
+};
+
 
 export const useTasks = () => {
   const context = useContext(TaskContext);
